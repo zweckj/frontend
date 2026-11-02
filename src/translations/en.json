@@ -2860,6 +2860,13 @@
         "title": "Enter code",
         "input_label": "Code"
       },
+      "step_up": {
+        "title": "Confirm it's you",
+        "password_intro": "Enter your current password to continue.",
+        "password": "Current password",
+        "verify": "Confirm",
+        "sign_in_again": "For your security, log out and log in again to continue."
+      },
       "tts-try": {
         "header": "Try text-to-speech",
         "message": "Message",

@@ -167,3 +167,31 @@ export const deleteAllRefreshTokens = (
     token_type,
     delete_current_token,
   });
+
+/** Core refuses a command with this code until the session proves its user again. */
+export const ERR_STEP_UP_REQUIRED = "step_up_required";
+
+export type StepUpHandler = [string, string | null];
+
+export interface StepUpStatus {
+  /** When the window for sensitive changes closes, or null if it isn't open. */
+  expires_at: string | null;
+  /** The providers the session can step up with. */
+  handlers: StepUpHandler[];
+}
+
+export const getStepUpStatus = (
+  callWS: HomeAssistant["callWS"]
+): Promise<StepUpStatus> => callWS({ type: "auth/step_up/status" });
+
+export const startStepUp = (
+  callWS: HomeAssistant["callWS"],
+  handler: StepUpHandler
+): Promise<Record<string, unknown>> =>
+  callWS({ type: "auth/step_up/start", handler });
+
+export const stepUp = (
+  callWS: HomeAssistant["callWS"],
+  handler: StepUpHandler,
+  data: Record<string, unknown>
+): Promise<null> => callWS({ type: "auth/step_up", handler, data });

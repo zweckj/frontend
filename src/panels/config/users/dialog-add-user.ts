@@ -17,6 +17,7 @@ import "../../../components/item/ha-list-item-switch";
 import type { HaListItemSwitch } from "../../../components/item/ha-list-item-switch";
 import { createAuthForUser } from "../../../data/auth";
 import { apiContext } from "../../../data/context";
+import { confirmStepUp } from "../../../dialogs/step-up/show-dialog-step-up";
 import type { User } from "../../../data/user";
 import {
   SYSTEM_GROUP_ID_ADMIN,
@@ -311,6 +312,10 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
   private async _createUser(ev: Event) {
     ev.preventDefault();
     if (!this._name || !this._username || !this._password) {
+      return;
+    }
+    // Before creating the user, so declining leaves no user without a login.
+    if (!(await confirmStepUp(this, this._api.callWS))) {
       return;
     }
 

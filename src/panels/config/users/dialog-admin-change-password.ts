@@ -12,6 +12,7 @@ import "../../../components/ha-button";
 import "../../../components/ha-dialog";
 import { adminChangePassword } from "../../../data/auth";
 import { apiContext } from "../../../data/context";
+import { confirmStepUp } from "../../../dialogs/step-up/show-dialog-step-up";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
 import type { HomeAssistantApi } from "../../../types";
@@ -191,6 +192,7 @@ class DialogAdminChangePassword extends DirtyStateProviderMixin<FormData>()(
 
   private async _changePassword(): Promise<void> {
     if (!this._userId || !this._data?.new_password) return;
+    if (!(await confirmStepUp(this, this._api.callWS))) return;
     try {
       this._submitting = true;
       await adminChangePassword(
