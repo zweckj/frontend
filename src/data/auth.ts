@@ -171,6 +171,9 @@ export const deleteAllRefreshTokens = (
 /** Core refuses a command with this code until the session proves its user again. */
 export const ERR_STEP_UP_REQUIRED = "step_up_required";
 
+/** Core answers with this code while the user has used up their verification attempts. */
+export const ERR_TOO_MANY_ATTEMPTS = "too_many_attempts";
+
 export type StepUpHandler = [string, string | null];
 
 export interface StepUpStatus {

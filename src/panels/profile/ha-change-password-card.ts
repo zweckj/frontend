@@ -10,7 +10,12 @@ import "../../components/ha-button";
 import "../../components/ha-card";
 import "../../components/ha-spinner";
 import "../../components/input/ha-input";
-import { changePassword, deleteAllRefreshTokens } from "../../data/auth";
+import {
+  changePassword,
+  deleteAllRefreshTokens,
+  ERR_TOO_MANY_ATTEMPTS,
+} from "../../data/auth";
+import { isWsErrorCode } from "../../util/ws-error";
 import { apiContext } from "../../data/context";
 import type { RefreshToken } from "../../data/refresh_token";
 import {
@@ -174,7 +179,11 @@ class HaChangePasswordCard extends LitElement {
         this._password
       );
     } catch (err: any) {
-      this._errorMsg = err.message;
+      this._errorMsg = isWsErrorCode(err, ERR_TOO_MANY_ATTEMPTS)
+        ? this._localize(
+            "ui.panel.profile.change_password.error_too_many_attempts"
+          )
+        : err.message;
       return;
     } finally {
       this._loading = false;

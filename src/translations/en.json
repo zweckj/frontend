@@ -2865,7 +2865,9 @@
         "password_intro": "Enter your current password to continue.",
         "password": "Current password",
         "verify": "Confirm",
-        "sign_in_again": "For your security, log out and log in again to continue."
+        "sign_in_again": "For your security, log out and log in again to continue.",
+        "wrong_password": "The password is incorrect.",
+        "too_many_attempts": "Too many attempts. Try again in a few minutes."
       },
       "tts-try": {
         "header": "Try text-to-speech",
@@ -15247,7 +15249,8 @@
           "success": "Password changed successfully",
           "logout_all_sessions": "Do you want to log out from all devices?",
           "logout_all_sessions_text": "This will require you to log in again on all devices with your new password, including this one.",
-          "delete_failed": "Not all devices could be logged out"
+          "delete_failed": "Not all devices could be logged out",
+          "error_too_many_attempts": "Too many attempts. Try again in a few minutes."
         },
         "mfa": {
           "header": "Multi-factor authentication modules",

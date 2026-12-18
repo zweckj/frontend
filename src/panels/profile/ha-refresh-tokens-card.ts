@@ -26,6 +26,7 @@ import "../../components/ha-relative-time";
 import "../../components/item/ha-list-item-base";
 import "../../components/list/ha-list-base";
 import { deleteAllRefreshTokens } from "../../data/auth";
+import { confirmStepUp } from "../../dialogs/step-up/show-dialog-step-up";
 import { apiContext } from "../../data/context";
 import type { RefreshToken } from "../../data/refresh_token";
 import {
@@ -250,7 +251,8 @@ class HaRefreshTokens extends LitElement {
           ),
           confirmText: this._localize("ui.common.disable"),
           destructive: true,
-        }))
+        })) ||
+        !(await confirmStepUp(this, this._api.callWS))
       ) {
         return;
       }

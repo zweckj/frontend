@@ -19,6 +19,7 @@ import "../../../components/item/ha-list-item-switch";
 import "../../../components/item/ha-row-item";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { adminChangeUsername } from "../../../data/auth";
+import { confirmStepUp } from "../../../dialogs/step-up/show-dialog-step-up";
 import {
   apiContext,
   configContext,
@@ -602,6 +603,10 @@ class DialogPersonDetail
       return;
     }
 
+    // Before asking, so the new username isn't refused.
+    if (!(await confirmStepUp(this, this._api.callWS))) {
+      return;
+    }
     const newUsername = await showPromptDialog(this, {
       inputLabel: this._localize(
         "ui.panel.config.users.change_username.new_username"

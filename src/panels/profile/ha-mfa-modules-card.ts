@@ -10,6 +10,7 @@ import "../../components/ha-card";
 import "../../components/ha-button";
 import { apiContext } from "../../data/context";
 import { showConfirmationDialog } from "../../dialogs/generic/show-dialog-box";
+import { confirmStepUp } from "../../dialogs/step-up/show-dialog-step-up";
 import type { MFAModule } from "../../types";
 import { showMfaModuleSetupFlowDialog } from "./show-ha-mfa-module-setup-flow-dialog";
 
@@ -53,9 +54,14 @@ class HaMfaModulesCard extends LitElement {
     }
   `;
 
-  private _enable(ev) {
+  private async _enable(ev) {
+    const mfaModuleId = ev.currentTarget.module.id;
+    // Before the setup flow, so the code entered there isn't refused.
+    if (!(await confirmStepUp(this, this._api.callWS))) {
+      return;
+    }
     showMfaModuleSetupFlowDialog(this, {
-      mfaModuleId: ev.currentTarget.module.id,
+      mfaModuleId,
       dialogClosedCallback: () => this._refreshCurrentUser(),
     });
   }
@@ -69,6 +75,9 @@ class HaMfaModulesCard extends LitElement {
         }),
       }))
     ) {
+      return;
+    }
+    if (!(await confirmStepUp(this, this._api.callWS))) {
       return;
     }
 

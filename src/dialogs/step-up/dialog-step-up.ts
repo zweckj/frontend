@@ -11,10 +11,10 @@ import "../../components/ha-dialog-footer";
 import "../../components/input/ha-input";
 import type { HaInput } from "../../components/input/ha-input";
 import type { StepUpHandler } from "../../data/auth";
-import { startStepUp, stepUp } from "../../data/auth";
+import { ERR_TOO_MANY_ATTEMPTS, startStepUp, stepUp } from "../../data/auth";
 import { apiContext } from "../../data/context";
 import type { HomeAssistantApi } from "../../types";
-import { getWsErrorMessage } from "../../util/ws-error";
+import { getWsErrorMessage, isWsErrorCode } from "../../util/ws-error";
 import type { HassDialog } from "../make-dialog-manager";
 import type { StepUpDialogParams } from "./show-dialog-step-up";
 
@@ -153,8 +153,12 @@ export class DialogStepUp
       this._verified = true;
       this.closeDialog();
     } catch (err: unknown) {
-      this._errorMessage =
-        getWsErrorMessage(err) ?? this._localize("ui.common.unknown_error");
+      this._errorMessage = isWsErrorCode(err, "invalid_step_up")
+        ? this._localize("ui.dialogs.step_up.wrong_password")
+        : isWsErrorCode(err, ERR_TOO_MANY_ATTEMPTS)
+          ? this._localize("ui.dialogs.step_up.too_many_attempts")
+          : (getWsErrorMessage(err) ??
+            this._localize("ui.common.unknown_error"));
     } finally {
       this._loading = false;
     }

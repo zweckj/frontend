@@ -18,6 +18,7 @@ import type { HaInput } from "../../../components/input/ha-input";
 import "../../../components/item/ha-list-item-switch";
 import "../../../components/item/ha-row-item";
 import { adminChangeUsername } from "../../../data/auth";
+import { confirmStepUp } from "../../../dialogs/step-up/show-dialog-step-up";
 import { apiContext, configContext } from "../../../data/context";
 import {
   computeUserBadges,
@@ -367,6 +368,10 @@ class DialogUserDetail extends DirtyStateProviderMixin<UserDetailFormState>()(
       showAlertDialog(this, {
         title: "No Home Assistant credentials found.",
       });
+      return;
+    }
+    // Before asking, so the new username isn't refused.
+    if (!(await confirmStepUp(this, this._api.callWS))) {
       return;
     }
     const newUsername = await showPromptDialog(this, {
