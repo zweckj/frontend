@@ -6,8 +6,8 @@ export interface WebAuthnCredentialMeta {
   name: string;
   /** Seconds since the epoch. */
   created_at: number;
-  /** Seconds since the epoch. */
-  last_used_at: number;
+  /** Seconds since the epoch, or null until the first sign-in. */
+  last_used_at: number | null;
 }
 
 export const fetchWebAuthnCredentials = (hass: HomeAssistant) =>

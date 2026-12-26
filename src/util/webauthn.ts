@@ -2,6 +2,9 @@
 // available in newer browsers.
 export const isWebAuthnSupported = (): boolean =>
   typeof PublicKeyCredential !== "undefined" &&
+  typeof navigator.credentials?.create === "function" &&
+  typeof navigator.credentials?.get === "function" &&
+  typeof PublicKeyCredential.prototype?.toJSON === "function" &&
   typeof PublicKeyCredential.parseCreationOptionsFromJSON === "function" &&
   typeof PublicKeyCredential.parseRequestOptionsFromJSON === "function";
 
@@ -39,10 +42,12 @@ export const createWebAuthnCredential = async (
 };
 
 export const getWebAuthnCredential = async (
-  options: PublicKeyCredentialRequestOptionsJSON
+  options: PublicKeyCredentialRequestOptionsJSON,
+  signal?: AbortSignal
 ): Promise<AuthenticationResponseJSON> => {
   const credential = (await navigator.credentials.get({
     publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
+    signal,
   })) as PublicKeyCredential | null;
 
   if (!credential) {

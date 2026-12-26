@@ -2419,6 +2419,22 @@
         "title": "Enter code",
         "input_label": "Code"
       },
+      "step_up": {
+        "title": "Confirm it’s you",
+        "passkey_intro": "Use a passkey for {domain} to confirm this change.",
+        "password_intro": "Enter your current Home Assistant password to confirm this change.",
+        "password": "Current password",
+        "verify": "Confirm",
+        "use_passkey": "Use a passkey",
+        "switch_password": "Use your password instead",
+        "switch_passkey": "Use a passkey instead",
+        "sign_in_again": "You can’t confirm this change here. Sign in again using a supported browser and your usual Home Assistant address.",
+        "wrong_password": "The password is incorrect. Try again.",
+        "invalid_passkey": "Couldn’t verify this passkey. Try a passkey registered to this account.",
+        "unavailable": "This method is unavailable here. Choose another method or sign in again.",
+        "too_many_attempts": "Too many attempts. Try again in a few minutes.",
+        "failed": "Couldn’t confirm your identity. Please try again."
+      },
       "tts-try": {
         "header": "Try text-to-speech",
         "message": "Message",
@@ -11483,8 +11499,10 @@
           "description": "Passkeys let you log in with your fingerprint, face, screen lock, or a security key instead of your password.",
           "empty_state": "You have no passkeys yet.",
           "created_last_used": "Created {created}, last used {last_used}",
+          "created_never_used": "Created {created}, never used",
           "registered_for": "Registered for {domain}",
           "add": "Add passkey",
+          "continue_registration": "Continue creating your passkey",
           "add_failed": "Failed to add the passkey.",
           "load_failed": "Failed to load your passkeys.",
           "requires_https": "Passkeys only work when you open Home Assistant over HTTPS.",
@@ -11495,11 +11513,15 @@
           "rename_title": "Rename passkey",
           "rename_failed": "Failed to rename the passkey.",
           "confirm_delete_title": "Delete passkey?",
-          "confirm_delete_text": "The passkey ''{name}'' will be permanently deleted, and sessions signed in with passkeys will end. You will not be able to log in with this passkey anymore.",
+          "confirm_delete_text": "Deleting “{name}” from Home Assistant will sign out devices that used this passkey. You can no longer use it to log in.",
           "delete_failed": "Failed to delete the passkey.",
           "errors": {
             "credential_already_registered": "This passkey is already registered. Choose a different passkey or security key.",
-            "credential_not_found": "This passkey no longer exists. Reload your profile to update the list.",
+            "credential_not_found": "This passkey no longer exists.",
+            "too_many_passkeys": "You’ve reached the passkey limit. Delete a passkey before adding another.",
+            "invalid_name": "Enter a name between 1 and 64 characters.",
+            "unauthorized": "Sign in again to manage your passkeys.",
+            "step_up_required": "Your confirmation expired. Try again to confirm this change.",
             "last_login_method": "Add another available login method before deleting your last passkey so you can still log in.",
             "invalid_auth": "The passkey could not be verified. Try adding it again."
           }

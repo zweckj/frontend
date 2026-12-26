@@ -19,11 +19,13 @@ import {
   startWebAuthnRegistration,
   verifyWebAuthnRegistration,
 } from "../../data/auth_provider_webauthn";
+import { hasErrorCode } from "../../data/step-up";
 import {
   showAlertDialog,
   showConfirmationDialog,
   showPromptDialog,
 } from "../../dialogs/generic/show-dialog-box";
+import { withStepUp } from "../../dialogs/step-up/show-dialog-step-up";
 import { haStyle } from "../../resources/styles";
 import type { HomeAssistant } from "../../types";
 import {
@@ -37,6 +39,18 @@ type CredentialButtonEvent = HASSDomCurrentTargetEvent<
   HaIconButton & { credential: WebAuthnCredentialMeta }
 >;
 
+type PasskeyAction = "add" | "rename" | "delete";
+
+const PASSKEY_ERRORS = [
+  "credential_already_registered",
+  "credential_not_found",
+  "last_login_method",
+  "invalid_auth",
+  "too_many_passkeys",
+  "step_up_required",
+  "unauthorized",
+] as const;
+
 @customElement("ha-passkeys-card")
 class HaPasskeysCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -48,10 +62,11 @@ class HaPasskeysCard extends LitElement {
 
   @state() private _error?: string;
 
-  @state() private _registering = false;
+  @state() private _pending?: PasskeyAction | "load" = "load";
 
-  protected firstUpdated() {
-    this._fetchCredentials();
+  protected async firstUpdated() {
+    await this._fetchCredentials();
+    this._pending = undefined;
   }
 
   protected render() {
@@ -61,6 +76,7 @@ class HaPasskeysCard extends LitElement {
 
     const secureOrigin = isWebAuthnOriginSecure();
     const canRegister = isWebAuthnUsable();
+    const busy = this._pending !== undefined;
 
     return html`
       <ha-card
@@ -100,32 +116,20 @@ class HaPasskeysCard extends LitElement {
                               { domain: credential.rp_id }
                             )}
                           </div>
-                          ${this.hass.localize(
-                            "ui.panel.profile.passkeys.created_last_used",
-                            {
-                              created: relativeTime(
-                                new Date(credential.created_at * 1000),
-                                this.hass.locale
-                              ),
-                              last_used: relativeTime(
-                                new Date(credential.last_used_at * 1000),
-                                this.hass.locale
-                              ),
-                            }
-                          )}
+                          ${this._formatUsage(credential)}
                         </div>
                         <ha-icon-button
                           .credential=${credential}
                           .label=${this.hass.localize("ui.common.rename")}
                           .path=${mdiPencil}
-                          .disabled=${this._registering}
+                          .disabled=${busy}
                           @click=${this._renameCredential}
                         ></ha-icon-button>
                         <ha-icon-button
                           .credential=${credential}
                           .label=${this.hass.localize("ui.common.delete")}
                           .path=${mdiDelete}
-                          .disabled=${this._registering}
+                          .disabled=${busy}
                           @click=${this._deleteCredential}
                         ></ha-icon-button>
                       </ha-settings-row>`
@@ -139,8 +143,8 @@ class HaPasskeysCard extends LitElement {
         </div>
         <div class="card-actions">
           <ha-button
-            .disabled=${!canRegister || this._registering}
-            .loading=${this._registering}
+            .disabled=${!canRegister || busy}
+            .loading=${this._pending === "add"}
             @click=${this._addCredential}
           >
             ${this.hass.localize("ui.panel.profile.passkeys.add")}
@@ -150,12 +154,34 @@ class HaPasskeysCard extends LitElement {
     `;
   }
 
+  private _formatUsage(credential: WebAuthnCredentialMeta): string {
+    const created = relativeTime(
+      new Date(credential.created_at * 1000),
+      this.hass.locale
+    );
+    if (credential.last_used_at === null) {
+      return this.hass.localize(
+        "ui.panel.profile.passkeys.created_never_used",
+        {
+          created,
+        }
+      );
+    }
+    return this.hass.localize("ui.panel.profile.passkeys.created_last_used", {
+      created,
+      last_used: relativeTime(
+        new Date(credential.last_used_at * 1000),
+        this.hass.locale
+      ),
+    });
+  }
+
   private async _fetchCredentials(): Promise<void> {
     try {
       this._credentials = await fetchWebAuthnCredentials(this.hass);
       this._error = undefined;
-    } catch (err: any) {
-      if (err.code === "not_enabled") {
+    } catch (err) {
+      if (hasErrorCode(err, "not_enabled")) {
         this._providerEnabled = false;
         return;
       }
@@ -163,121 +189,159 @@ class HaPasskeysCard extends LitElement {
     }
   }
 
-  private async _addCredential(): Promise<void> {
-    if (this._registering) {
+  private async _runAction(
+    action: PasskeyAction,
+    run: () => Promise<void>
+  ): Promise<void> {
+    // Keep the lock across dialogs, step-up and refresh, including double clicks
+    // arriving before Lit updates the disabled state.
+    if (this._pending) {
       return;
     }
-    this._registering = true;
+    this._pending = action;
     this._error = undefined;
     try {
-      const name = await showPromptDialog(this, {
-        title: this.hass.localize("ui.panel.profile.passkeys.name_title"),
-        inputLabel: this.hass.localize("ui.panel.profile.passkeys.name"),
-        confirmText: this.hass.localize("ui.common.save"),
-      });
-      if (name === null) {
+      await run();
+    } catch (err) {
+      if (!this.isConnected || isWebAuthnAborted(err)) {
         return;
       }
-      const options = await startWebAuthnRegistration(this.hass);
-      const credential = await createWebAuthnCredential(options);
-      await verifyWebAuthnRegistration(
-        this.hass,
-        credential,
-        name || undefined
-      );
-      fireEvent(this, "hass-refresh-current-user");
-    } catch (err: any) {
-      if (isWebAuthnAborted(err)) {
-        return;
-      }
-      if (err.code === "invalid_origin") {
+      if (hasErrorCode(err, "invalid_origin")) {
         this._error = this.hass.localize(
           "ui.panel.profile.passkeys.invalid_origin"
         );
         return;
       }
+      const code = PASSKEY_ERRORS.find((key) => hasErrorCode(err, key));
+      if (code === "credential_not_found") {
+        await this._fetchCredentials();
+      }
       await showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.profile.passkeys.add_failed"),
-        text: this._errorMessage(err),
+        title: this.hass.localize(`ui.panel.profile.passkeys.${action}_failed`),
+        text: code
+          ? this.hass.localize(`ui.panel.profile.passkeys.errors.${code}`)
+          : undefined,
       });
-      return;
     } finally {
-      this._registering = false;
+      this._pending = undefined;
     }
-    await this._fetchCredentials();
+  }
+
+  private async _promptName(currentName?: string): Promise<string | undefined> {
+    const rename = currentName !== undefined;
+    const input = await showPromptDialog(this, {
+      title: this.hass.localize(
+        rename
+          ? "ui.panel.profile.passkeys.rename_title"
+          : "ui.panel.profile.passkeys.name_title"
+      ),
+      inputLabel: this.hass.localize("ui.panel.profile.passkeys.name"),
+      defaultValue: currentName,
+      confirmText: this.hass.localize(
+        rename ? "ui.common.rename" : "ui.common.save"
+      ),
+    });
+    if (input === null || !this.isConnected) {
+      return undefined;
+    }
+    const name = input.trim();
+    // Core counts Unicode code points, not UTF-16 code units.
+    if (!name || Array.from(name).length > 64) {
+      await showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.profile.passkeys.errors.invalid_name"
+        ),
+      });
+      return undefined;
+    }
+    return name;
+  }
+
+  private async _addCredential(): Promise<void> {
+    if (!isWebAuthnUsable()) {
+      return;
+    }
+    await this._runAction("add", async () => {
+      const name = await this._promptName();
+      if (!name) {
+        return;
+      }
+      const options = await withStepUp(this, this.hass.callWS, () =>
+        startWebAuthnRegistration(this.hass)
+      );
+      if (!this.isConnected) {
+        return;
+      }
+      try {
+        // Step-up or a slow connection can consume the original user gesture.
+        if (!navigator.userActivation?.isActive) {
+          const confirmed = await showConfirmationDialog(this, {
+            title: this.hass.localize(
+              "ui.panel.profile.passkeys.continue_registration"
+            ),
+            confirmText: this.hass.localize("ui.common.continue"),
+          });
+          if (!confirmed || !this.isConnected) {
+            return;
+          }
+        }
+        const credential = await createWebAuthnCredential(options);
+        await verifyWebAuthnRegistration(this.hass, credential, name);
+        fireEvent(this, "hass-refresh-current-user");
+      } finally {
+        // Step-up can update an existing passkey's last use even if creation is canceled.
+        if (this.isConnected) {
+          await this._fetchCredentials();
+        }
+      }
+    });
   }
 
   private async _renameCredential(ev: CredentialButtonEvent): Promise<void> {
     const credential = ev.currentTarget.credential;
-
-    const name = await showPromptDialog(this, {
-      title: this.hass.localize("ui.panel.profile.passkeys.rename_title"),
-      inputLabel: this.hass.localize("ui.panel.profile.passkeys.name"),
-      defaultValue: credential.name,
-      confirmText: this.hass.localize("ui.common.rename"),
-    });
-
-    if (!name || name === credential.name) {
-      return;
-    }
-
-    try {
+    await this._runAction("rename", async () => {
+      const name = await this._promptName(credential.name);
+      if (!name || name === credential.name) {
+        return;
+      }
       await renameWebAuthnCredential(this.hass, credential.credential_id, name);
-    } catch (err: any) {
-      await showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.profile.passkeys.rename_failed"),
-        text: this._errorMessage(err),
-      });
-      return;
-    }
-    await this._fetchCredentials();
+      this._credentials = this._credentials?.map((item) =>
+        item.credential_id === credential.credential_id
+          ? { ...item, name }
+          : item
+      );
+    });
   }
 
   private async _deleteCredential(ev: CredentialButtonEvent): Promise<void> {
     const credential = ev.currentTarget.credential;
-
-    if (
-      !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
-          "ui.panel.profile.passkeys.confirm_delete_title"
-        ),
-        text: this.hass.localize(
-          "ui.panel.profile.passkeys.confirm_delete_text",
-          { name: credential.name }
-        ),
-        confirmText: this.hass.localize("ui.common.delete"),
-        destructive: true,
-      }))
-    ) {
-      return;
-    }
-
-    try {
-      await deleteWebAuthnCredential(this.hass, credential.credential_id);
+    await this._runAction("delete", async () => {
+      if (
+        !(await showConfirmationDialog(this, {
+          title: this.hass.localize(
+            "ui.panel.profile.passkeys.confirm_delete_title"
+          ),
+          text: this.hass.localize(
+            "ui.panel.profile.passkeys.confirm_delete_text",
+            { name: credential.name }
+          ),
+          confirmText: this.hass.localize("ui.common.delete"),
+          destructive: true,
+        }))
+      ) {
+        return;
+      }
+      await withStepUp(this, this.hass.callWS, () =>
+        deleteWebAuthnCredential(this.hass, credential.credential_id)
+      );
+      // Deleting a passkey can revoke this session before the next request.
+      this._credentials = this._credentials?.filter(
+        (item) => item.credential_id !== credential.credential_id
+      );
       fireEvent(this, "hass-refresh-current-user");
       fireEvent(this, "hass-refresh-tokens");
-    } catch (err: any) {
-      await showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.profile.passkeys.delete_failed"),
-        text: this._errorMessage(err),
-      });
-      return;
-    }
-    await this._fetchCredentials();
-  }
-
-  private _errorMessage(err: { code?: string; message: string }) {
-    switch (err.code) {
-      case "credential_already_registered":
-      case "credential_not_found":
-      case "last_login_method":
-      case "invalid_auth":
-        return this.hass.localize(
-          `ui.panel.profile.passkeys.errors.${err.code}`
-        );
-      default:
-        return err.message;
-    }
+      await this._fetchCredentials();
+    });
   }
 
   static get styles(): CSSResultGroup {
